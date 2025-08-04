@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>台灣防禦：強化版塔防</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel:#121a2a;
+      --accent:#37e3ff;
+      --good:#38d657;
+      --bad:#ff6262;
+      --warn:#ffd54a;
+      --muted:#95a2bd;
+    }
+    html,body{
+      margin:0; padding:0; height:100%; background: radial-gradient(1200px 800px at 60% 40%, #0f1a33, #081120 60%, #050a16 100%);
+      color:#e7f1ff; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, PingFang TC, Noto Sans TC, Microsoft JhengHei, Arial, sans-serif;
+    }
+    .wrap{
+      display:flex; flex-direction:column; align-items:center; min-height:100dvh; padding:24px 16px; gap:16px;
+    }
+    h1{
+      margin:0; font-weight:800; letter-spacing:1px;
+      background: linear-gradient(90deg, #ffffff, #b2e9ff);
+      -webkit-background-clip: text; background-clip:text; color:transparent; font-size: clamp(22px, 3.6vw, 36px);
+      text-shadow: 0 0 12px rgba(109,214,255,.25);
+    }
+    .hud{
+      display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; justify-content:center;
+      background: rgba(8,16,36,.6); border:1px solid rgba(100,170,255,.2); border-radius:12px; padding:10px 14px;
+      box-shadow: 0 6px 30px rgba(0,0,0,.4), inset 0 0 30px rgba(50,120,255,.06);
+      backdrop-filter: blur(6px);
+    }
+    .stat{
+      color:#cfe6ff; font-weight:700; letter-spacing:.3px; display:flex; align-items:center; gap:8px;
+    }
+    .stat .dot{ width:10px; height:10px; border-radius:50%; background:var(--accent); box-shadow: 0 0 10px var(--accent);}
+    .stat.score .dot{ background:#9dff87; box-shadow:0 0 10px #9dff87;}
+    .stat.time .dot{ background:#ffd54a; box-shadow:0 0 10px #ffd54a;}
+    .stat.money .dot{ background:#66ffa8; box-shadow:0 0 10px #66ffa8;}
+
+    .canvas-wrap{
+      position:relative; display:inline-block; border-radius:14px; overflow:hidden;
+      border:1px solid rgba(120,180,255,.25);
+      box-shadow: 0 20px 60px rgba(0,0,0,.55), inset 0 0 40px rgba(60,120,255,.08);
+      background: linear-gradient(180deg, rgba(15,28,54,.8), rgba(5,10,20,.9));
+    }
+    canvas{ display:block; }
+    .overlay{
+      position:absolute; left:0; top:0; right:0; pointer-events:none; padding:10px;
+      display:flex; justify-content:space-between; align-items:flex-start; gap:10px;
+    }
+    .health{
+      min-width:260px; background: rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.12);
+      border-radius:10px; padding:8px 10px; box-shadow: inset 0 0 18px rgba(0,0,0,.35);
+    }
+    .health-label{ font-size:12px; color:#cfe6ff; opacity:.9; margin-bottom:6px;}
+    .health-bar{
+      height:14px; background:linear-gradient(180deg, #2a3444, #1b2433); border-radius:8px; overflow:hidden; border:1px solid rgba(255,255,255,.08);
+    }
+    .health-fill{
+      height:100%; width:100%; background: linear-gradient(90deg, #41ffb2, #5aff49); box-shadow: 0 0 14px rgba(64,255,143,.6) inset, 0 0 14px rgba(64,255,143,.25);
+      transition: width .2s ease;
+    }
+    .panel{
+      display:flex; gap:10px; padding-top:8px; justify-content:center; flex-wrap:wrap;
+    }
+    .btn{
+      appearance:none; border:none; outline:none; cursor:pointer; padding:10px 14px; border-radius:10px;
+      color:#051018; font-weight:800; letter-spacing:.3px; box-shadow: 0 8px 18px rgba(0,0,0,.35);
+      background: linear-gradient(180deg, #7de2ff, #46b6ff); border:1px solid rgba(255,255,255,.45);
+      transition: transform .08s ease, filter .2s ease, box-shadow .2s ease;
+      pointer-events:auto;
+    }
+    .btn:hover{ filter:brightness(1.06); box-shadow: 0 10px 22px rgba(0,0,0,.45); transform: translateY(-1px); }
+    .btn:active{ transform: translateY(0); filter:brightness(.98); }
+    .btn.secondary{
+      background: linear-gradient(180deg, #ffe17a, #ffb64a); color:#3a2200;
+    }
+    .hint{
+      color:#bcd1ef; opacity:.9; font-size:13px; text-align:center;
+      text-shadow: 0 1px 0 rgba(0,0,0,.6);
+    }
+    .air-raid{
+      position:absolute; left:50%; transform:translateX(-50%);
+      top:8px; padding:6px 12px; border-radius:999px; font-weight:900; letter-spacing:1px;
+      color:#1b0000; background: radial-gradient(120px 30px at 50% 50%, #ffd1d1, #ff4c4c);
+      border:1px solid rgba(255,220,220,.75); box-shadow: 0 6px 20px rgba(255,70,70,.35);
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse { 
+      0%,100%{ transform:translateX(-50%) scale(1); } 
+      50%{ transform:translateX(-50%) scale(1.05); } 
+    }
+    .toast{
+      position:absolute; left:50%; transform:translateX(-50%); top:56px; padding:8px 12px; border-radius:10px;
+      background: rgba(12,22,40,.85); color:#e7f1ff; border:1px solid rgba(140,200,255,.25); backdrop-filter: blur(6px);
+      box-shadow: 0 8px 26px rgba(0,0,0,.45);
+      font-weight:700; letter-spacing:.3px;
+    }
+    .gameover{
+      position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+      background: rgba(0,0,0,.65);
+      text-align:center; gap:14px;
+    }
+    .gameover h2{ margin:0; font-size:36px; letter-spacing:1px; }
+    .gameover p{ margin:0; color:#dbe9ff; }
+    .countdown{
+      position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+      background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,.65));
+      text-align:center; gap:10px; pointer-events:none;
+    }
+    .countdown h2{ margin:0; font-size:40px; letter-spacing:2px; }
+    .countdown p{ margin:0; color:#dbe9ff; }
+    .cityHp{
+      position:absolute; right:10px; top:10px; display:flex; flex-direction:column; gap:6px; pointer-events:none;
+    }
+    .cityRow{ display:flex; align-items:center; gap:6px;}
+    .cityName{ font-size:12px; color:#cfe6ff; opacity:.9; width:36px; text-align:right;}
+    .cityBar{ width:120px; height:10px; background:#233043; border-radius:8px; border:1px solid rgba(255,255,255,.1); overflow:hidden;}
+    .cityFill{ height:100%; background:linear-gradient(90deg,#66d1ff,#6aff9d); width:100%;}
+    .waveHud{
+      position:absolute; left:10px; bottom:10px; display:flex; flex-direction:column; gap:6px; pointer-events:none;
+      background: rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.12); border-radius:10px; padding:8px 10px;
+    }
+    .waveRow{ font-weight:800; color:#e7f1ff; font-size:13px; }
+    .waveRow .val{ color:#ffd54a; padding-left:6px;}
+    .attackRow{ font-weight:800; color:#cfe6ff; font-size:12px; opacity:.95;}
+    .attackRow .val{ color:#9de17d; padding-left:6px;}
+    .floating{
+      position:absolute; color:#9dff87; font-weight:900; text-shadow:0 2px 10px rgba(0,0,0,.6);
+      pointer-events:none; animation: floatUp 1s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0%{ transform:translate(-50%,0); opacity:0; }
+      20%{ opacity:1; }
+      100%{ transform:translate(-50%,-28px); opacity:0; }
+    }
+    .waveReward{
+      position:absolute; left:50%; transform:translateX(-50%); bottom:70px; padding:10px 14px; border-radius:12px;
+      background: rgba(20,40,70,.88); color:#e7f1ff; border:1px solid rgba(140,200,255,.35); backdrop-filter: blur(6px);
+      box-shadow: 0 8px 30px rgba(0,0,0,.45);
+      font-weight:900; letter-spacing:.5px;
+    }
+    .airportHp{
+      position:absolute; left:10px; top:10px; display:flex; flex-direction:column; gap:6px; pointer-events:none;
+      background: rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.12); border-radius:10px; padding:8px 10px;
+    }
+    .airportRow{ font-weight:800; color:#ffb4b4; font-size:12px;}
+    .rocketBtn{ background: linear-gradient(180deg, #a1ffb0, #4eea6a); color:#083010;}
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "rstats": "https://cdn.jsdelivr.net/npm/rstats-js@7.0.0/build/rStats.esm.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="wrap">
+    <h1>台灣防禦：強化版塔防</h1>
+    <div class="hud">
+      <div class="stat score"><span class="dot"></span>分數 <span id="score">0</span></div>
+      <div class="stat time"><span class="dot"></span>生存 <span id="time">0</span> 秒</div>
+      <div class="stat money"><span class="dot"></span>貨幣 $<span id="money">100</span></div>
+    </div>
+
+    <div class="canvas-wrap">
+      <div class="overlay">
+        <div class="health">
+          <div class="health-label">總防護（本島+台北+高雄）</div>
+          <div class="health-bar"><div class="health-fill" id="hpFill" style="width:100%"></div></div>
+        </div>
+        <div class="cityHp">
+          <div class="cityRow"><span class="cityName">台北</span><div class="cityBar"><div id="tpFill" class="cityFill"></div></div></div>
+          <div class="cityRow"><span class="cityName">高雄</span><div class="cityBar"><div id="khFill" class="cityFill" style="background:linear-gradient(90deg,#ffd54a,#ff8f6a)"></div></div></div>
+        </div>
+      </div>
+      <div class="waveHud" id="waveHud">
+        <div class="waveRow">波次 <span class="val" id="waveInfo">準備中</span></div>
+        <div class="attackRow">敵方飛彈攻擊 <span class="val" id="missileAtkInfo">-</span></div>
+        <div class="attackRow">敵方船艦攻擊 <span class="val" id="shipAtkInfo">-</span></div>
+      </div>
+      <div class="airportHp" id="airportHud" style="display:none">
+        <div class="airportRow">左岸機場 數量 <span id="airportCount">0</span></div>
+        <div class="airportRow">目標血量 <span id="airportTargetHp">-</span></div>
+      </div>
+      <canvas id="game" width="960" height="640"></canvas>
+      <div id="airRaid" class="air-raid" style="display:none">空襲警報</div>
+      <div id="toast" class="toast" style="display:none"></div>
+      <div id="waveReward" class="waveReward" style="display:none"></div>
+      <div id="countdown" class="countdown" style="display:flex">
+        <h2 id="cdTitle">準備中…</h2>
+        <p id="cdHint">5 秒後開始攻勢。操作：滑鼠放置砲塔（$50）、呼叫戰鬥機（$200）、升級砲塔（$120）。</p>
+      </div>
+      <div id="over" class="gameover" style="display:none">
+        <h2>遊戲結束</h2>
+        <p id="finalStats"></p>
+        <button id="restart" class="btn secondary">重新開始</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <button id="callFighters" class="btn">呼叫戰鬥機 $200</button>
+      <button id="upgrade" class="btn secondary">升級砲塔 +射程 $120</button>
+      <button id="buildGold" class="btn">建設金塊 $300</button>
+      <button id="buildRocket" class="btn rocketBtn">建造火箭基地 $40</button>
+    </div>
+    <div class="hint">在台灣島上點擊以放置防空塔（花費 $50）。拖曳滑鼠可預覽範圍。建設金塊會在島上自動產生，每秒+5元。</div>
+  </div>
+
+  <script type="module">
+    // Simple performance panel (optional if import fails)
+    let perf = null;
+    try {
+      const { default: rStats } = await import('rstats');
+      perf = new rStats({ values: { fps: { caption: 'FPS', over: 60, average: true } } });
+    } catch(e){ /* no-op */ }
+
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score');
+    const timeEl = document.getElementById('time');
+    const moneyEl = document.getElementById('money');
+    const hpFill = document.getElementById('hpFill');
+    const tpFill = document.getElementById('tpFill');
+    const khFill = document.getElementById('khFill');
+    const airRaidEl = document.getElementById('airRaid');
+    const toastEl = document.getElementById('toast');
+    const overEl = document.getElementById('over');
+    const finalStatsEl = document.getElementById('finalStats');
+    const restartBtn = document.getElementById('restart');
+    const callBtn = document.getElementById('callFighters');
+    const upgradeBtn = document.getElementById('upgrade');
+    const buildGoldBtn = document.getElementById('buildGold');
+    const buildRocketBtn = document.getElementById('buildRocket');
+    const cdPanel = document.getElementById('countdown');
+    const cdTitle = document.getElementById('cdTitle');
+    const waveRewardEl = document.getElementById('waveReward');
+
+    // New HUD
+    const waveInfoEl = document.getElementById('waveInfo');
+    const missileAtkInfoEl = document.getElementById('missileAtkInfo');
+    const shipAtkInfoEl = document.getElementById('shipAtkInfo');
+    const airportHud = document.getElementById('airportHud');
+    const airportCountEl = document.getElementById('airportCount');
+    const airportTargetHpEl = document.getElementById('airportTargetHp');
+
+    // Taiwan polygon
+    const TAIWAN = [
+      [640,110],[665,135],[685,165],[700,200],[705,235],[700,270],[685,305],[665,340],
+      [640,375],[615,410],[595,445],[580,480],[570,515],[560,545],[540,565],[520,575],
+      [505,565],[500,545],[505,515],[515,485],[525,455],[540,425],[560,395],[585,360],
+      [605,325],[620,295],[630,265],[635,235],[635,205],[635,175]
+    ];
+    const CHINA = [[0,0],[280,0],[280,640],[0,640]];
+
+    const RED_ZONE = { x1: 0, y1: 0, x2: 280, y2: 640 }; // 左岸紅色區域
+    const TAIPEI_POS = { x: 630, y: 165 };
+    const KAOHS_POS = { x: 560, y: 520 };
+    const TAIWAN_CENTER = { x: 600, y: 320 };
+
+    // Game state
+    let towers = [];
+    let missiles = [];
+    let interceptors = [];
+    let fighters = [];
+    let subs = [];
+    let explosions = [];
+    let golds = []; // 金塊建築
+    let airports = []; // 左岸機場
+    let planes = []; // 敵方飛機
+    let rockets = []; // 我方火箭(基地射出)
+    let rocketBases = []; // 火箭基地
+    let score = 0;
+    let money = 100;
+
+    // Health pools
+    const BASE_HP_MAX = 10;
+    const CITY_HP_MAX = 6;
+    let baseHp = BASE_HP_MAX;
+    let taipeiHp = CITY_HP_MAX;
+    let kaohsiungHp = CITY_HP_MAX;
+    let gameOver = false;
+
+    // Start delay
+    const START_DELAY = 5; // seconds
+    let startTime = performance.now();
+    let attackEnabled = false;
+
+    // Air raid
+    let isAirRaid = false;
+    let airRaidTimer = 0;
+    let airRaidLaunched = 0;
+
+    // Wave system (missile waves)
+    let currentWave = 0;
+    let waveActive = false;
+    let waveCountdown = 0; // seconds before wave starts (4s)
+    let missilesInWave = 0;
+    let missilesSpawnedThisWave = 0;
+    let missileSpawnAcc = 0;
+    // Track completion to award reward once
+    let lastWaveAwarded = 0;
+
+    // Ship (sub) attack countdowns
+    let nextShipAttackIn = 0; // seconds until next ship attack window
+    const SHIP_ATTACK_COOLDOWN = 18;
+
+    // Economy timers
+    let baseIncomeAcc = 0; // 基礎貨幣累積
+    let goldIncomeAcc = 0; // 金塊收入累積（每秒 +5/個）
+
+    // Airport/Plane timers
+    let planeSpawnAcc = 0; // 每個機場各自內部，也備全域備用
+    let rocketSpawnAcc = 0; // 火箭基地發射
+
+    // Plane HP and natural flight
+    const PLANE_HP_MAX = 5;
+
+    function showToast(msg, ms=1500){
+      toastEl.textContent = msg;
+      toastEl.style.display = 'block';
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(()=> toastEl.style.display='none', ms);
+    }
+    function showWaveReward(msg, ms=1800){
+      waveRewardEl.textContent = msg;
+      waveRewardEl.style.display = 'block';
+      clearTimeout(showWaveReward._t);
+      showWaveReward._t = setTimeout(()=> waveRewardEl.style.display='none', ms);
+    }
+
+    function createFloatingText(x, y, text = '+10'){
+      const d = document.createElement('div');
+      d.className = 'floating';
+      d.textContent = text;
+      d.style.left = x + 'px';
+      d.style.top = y + 'px';
+      canvas.parentElement.appendChild(d);
+      setTimeout(()=> d.remove(), 1000);
+    }
+
+    function pointInPoly(poly, x, y){
+      let inside = false;
+      for (let i=0, j=poly.length-1; i<poly.length; j=i++){
+        const xi=poly[i][0], yi=poly[i][1];
+        const xj=poly[j][0], yj=poly[j][1];
+        const intersect = ((yi>y)!==(yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi)+xi);
+        if(intersect) inside = !inside;
+      }
+      return inside;
+    }
+    function dist(a,b){ const dx=a.x-b.x, dy=a.y-b.y; return Math.hypot(dx,dy); }
+    function bezier(t,p0,p1,p2){
+      const x=(1-t)*(1-t)*p0.x + 2*(1-t)*t*p1.x + t*t*p2.x;
+      const y=(1-t)*(1-t)*p0.y + 2*(1-t)*t*p1.y + t*t*p2.y;
+      return {x,y};
+    }
+
+    function drawChina(){
+      const grd = ctx.createLinearGradient(0,0,280,0);
+      grd.addColorStop(0,'#6a1b1b'); grd.addColorStop(1,'#b71c1c');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.moveTo(CHINA[0][0], CHINA[0][1]);
+      for(const [x,y] of CHINA) ctx.lineTo(x,y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255,120,120,.3)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(280,0); ctx.lineTo(280,640);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+    function drawTaiwan(){
+      const grd = ctx.createLinearGradient(600,100,560,580);
+      grd.addColorStop(0,'#4bd38a');
+      grd.addColorStop(.5,'#1fb06e');
+      grd.addColorStop(1,'#0c7f55');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.moveTo(TAIWAN[0][0], TAIWAN[0][1]);
+      for(const [x,y] of TAIWAN) ctx.lineTo(x,y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle='rgba(220,255,240,.85)';
+      ctx.lineWidth=2;
+      ctx.stroke();
+
+      for(let i=0;i<10;i++){
+        ctx.beginPath();
+        ctx.ellipse(610+Math.sin(i)*16, 320+Math.cos(i*.6)*36, 150-i*9, 290-i*16, .28, 0, Math.PI*2);
+        ctx.strokeStyle = `rgba(255,255,255,${.035 - i*0.003})`;
+        ctx.stroke();
+      }
+
+      drawCityBuilding(TAIPEI_POS.x, TAIPEI_POS.y, '#8fd3ff', '台北', taipeiHp/CITY_HP_MAX, taipeiHp, CITY_HP_MAX);
+      drawCityBuilding(KAOHS_POS.x, KAOHS_POS.y, '#ffd27a', '高雄', kaohsiungHp/CITY_HP_MAX, kaohsiungHp, CITY_HP_MAX);
+    }
+
+    function drawCityBuilding(x,y,color,label,ratio,hp,maxHp){
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = '#e8f5ff';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.rect(-8,-20,16,22);
+      ctx.moveTo(-8,-20); ctx.lineTo(0,-34); ctx.lineTo(8,-20);
+      ctx.stroke(); ctx.fill();
+      ctx.fillStyle = color;
+      ctx.fillRect(-3,-38,6,6);
+      ctx.fillRect(-1,-48,2,10);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#d5f7ff';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(label, 10, -20);
+      ctx.globalAlpha = 0.08 + 0.18*ratio;
+      ctx.beginPath(); ctx.arc(0,0,40,0,Math.PI*2); ctx.fillStyle=color; ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0,0,0,.6)';
+      ctx.fillRect(-22,-58, 44, 6);
+      ctx.strokeStyle = 'rgba(255,255,255,.35)';
+      ctx.strokeRect(-22,-58,44,6);
+      ctx.fillStyle = '#7dff8f';
+      const w = Math.max(0, (hp/maxHp)*44);
+      ctx.fillRect(-22,-58, w, 6);
+      ctx.restore();
+    }
+
+    function drawTower(t){
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      ctx.shadowColor = '#74d7ff';
+      ctx.shadowBlur = 12;
+      const grd = ctx.createLinearGradient(-8,-18,8,18);
+      grd.addColorStop(0,'#bfe6ff');
+      grd.addColorStop(1,'#6fbef7');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.moveTo(-8,10); ctx.lineTo(8,10); ctx.lineTo(5,-16); ctx.lineTo(-5,-16); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e7f2ff';
+      ctx.fillRect(-3,-22,6,12);
+      ctx.globalAlpha = .075;
+      ctx.beginPath(); ctx.arc(0,0,t.range,0,Math.PI*2); ctx.fillStyle='#74d7ff'; ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#00334d';
+      ctx.strokeStyle = '#90e6ff';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(0,0,8,0,Math.PI*2); ctx.stroke();
+      ctx.fillText(`${t.level||1}`, -3.5, 3.5);
+      ctx.restore();
+    }
+
+    function drawFighter(f){
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.angle);
+      const body = new Path2D();
+      body.moveTo(12,0); body.lineTo(-10,-5); body.lineTo(-6,0); body.lineTo(-10,5); body.closePath();
+      const grd = ctx.createLinearGradient(-12,-8,12,8);
+      grd.addColorStop(0,'#fff3'); grd.addColorStop(1,'#def7ff');
+      ctx.fillStyle = grd; ctx.shadowColor='#fff'; ctx.shadowBlur=6; ctx.fill(body);
+      ctx.globalAlpha=.06; ctx.beginPath(); ctx.arc(0,0,f.range,0,Math.PI*2); ctx.strokeStyle='#ffe27d'; ctx.lineWidth=2; ctx.stroke(); ctx.globalAlpha=1;
+      ctx.restore();
+    }
+
+    function drawMissile(m){
+      const grad = ctx.createLinearGradient(m.x, m.y, m.trail[0]?.x ?? m.x, m.trail[0]?.y ?? m.y);
+      grad.addColorStop(0, 'rgba(255,180,120,.95)');
+      grad.addColorStop(1, 'rgba(255,70,70,0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for(let i=0;i<m.trail.length;i++){
+        const p=m.trail[i];
+        if(i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y);
+      }
+      ctx.stroke();
+      ctx.lineWidth = 1;
+
+      ctx.save();
+      const vx = m.vx, vy = m.vy;
+      const ang = Math.atan2(vy, vx);
+      ctx.translate(m.x, m.y); ctx.rotate(ang);
+      ctx.fillStyle = m.kind==='slow' ? '#ffcfae' : '#ffb199';
+      ctx.strokeStyle = '#ff5c5c';
+      ctx.beginPath();
+      ctx.moveTo(10,0); ctx.lineTo(-8,-4); ctx.lineTo(-4,0); ctx.lineTo(-8,4); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawInterceptor(i){
+      ctx.save();
+      const ang = Math.atan2(i.ty - i.y, i.tx - i.x);
+      ctx.translate(i.x, i.y); ctx.rotate(ang);
+      ctx.fillStyle = i.type==='plane' ? '#fff1a6' : '#9dd8ff';
+      ctx.strokeStyle = i.type==='plane' ? '#ffd26a' : '#74d7ff';
+      ctx.beginPath();
+      ctx.moveTo(8,0); ctx.lineTo(-6,-3); ctx.lineTo(-6,3); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.globalAlpha=.6;
+      ctx.beginPath(); ctx.moveTo(-6,0); ctx.lineTo(-10,-2); ctx.lineTo(-10,2); ctx.closePath();
+      ctx.fillStyle= i.type==='plane' ? '#ffe7a8' : '#b8ecff'; ctx.fill(); ctx.globalAlpha=1;
+      ctx.restore();
+    }
+
+    function drawSub(s){
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.fillStyle = '#b71c1c';
+      ctx.strokeStyle = '#ff9b9b';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0,0,16,6,0,0,Math.PI*2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffeb';
+      ctx.fillRect(2,-2,6,4);
+      ctx.restore();
+    }
+
+    function drawExplosion(e){
+      const r = e.r;
+      const g = ctx.createRadialGradient(e.x, e.y, 2, e.x, e.y, r);
+      g.addColorStop(0,'rgba(255,255,220,.6)');
+      g.addColorStop(.3,'rgba(255,200,40,.4)');
+      g.addColorStop(.6,'rgba(255,80,30,.25)');
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(e.x,e.y,r,0,Math.PI*2); ctx.fill();
+      ctx.globalAlpha = Math.max(0, 0.5 - e.r/180);
+      ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x,e.y,r*1.15,0,Math.PI*2); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.lineWidth = 1;
+    }
+
+    function drawGold(g){
+      g.t = (g.t||0) + dt;
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      const wob = Math.sin(g.t*4)*2;
+      ctx.fillStyle = '#2a3b4f';
+      ctx.fillRect(-18, 10, 36, 8);
+      const grd = ctx.createLinearGradient(-16,-12,16,12);
+      grd.addColorStop(0, '#fff2a0');
+      grd.addColorStop(0.5, '#ffd23a');
+      grd.addColorStop(1, '#ffb800');
+      ctx.fillStyle = grd;
+      ctx.strokeStyle = '#ffef8a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-16, -12 + wob);
+      ctx.lineTo(16, -12 + wob);
+      ctx.lineTo(14, 10 + wob);
+      ctx.lineTo(-14, 10 + wob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = .25;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.ellipse(0, -6 + wob, 10, 3, 0.2, 0, Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function drawAirport(ap){
+      ctx.save();
+      ctx.translate(ap.x, ap.y);
+      ctx.fillStyle = '#6a1b1b';
+      ctx.strokeStyle = '#ffaaaa';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.rect(-14,-8,28,16);
+      ctx.fill(); ctx.stroke();
+      // runway
+      ctx.fillStyle = '#eee8';
+      ctx.fillRect(-12,-2,24,4);
+      // hp pips
+      for(let i=0;i<ap.hpMax;i++){
+        ctx.strokeStyle = '#ffd0d0';
+        ctx.strokeRect(-12 + i*8, -12, 6, 4);
+        if(i<ap.hp) { ctx.fillStyle='#ff7777'; ctx.fillRect(-12 + i*8, -12, 6, 4); }
+      }
+      ctx.restore();
+    }
+
+    function drawPlane(p){
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.ang);
+      ctx.fillStyle = '#cfd5ff';
+      ctx.strokeStyle = '#aab5ff';
+      ctx.beginPath();
+      ctx.moveTo(12,0); ctx.lineTo(-10,-4); ctx.lineTo(-6,0); ctx.lineTo(-10,4); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // hp bar
+      ctx.rotate(-p.ang);
+      ctx.translate(-12, -12);
+      ctx.fillStyle = '#0008';
+      ctx.fillRect(0,0,24,4);
+      ctx.fillStyle = '#9fff91';
+      const w = 24*(p.hp/PLANE_HP_MAX);
+      ctx.fillRect(0,0,w,4);
+      ctx.restore();
+    }
+
+    function drawRocketBase(b){
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.fillStyle = '#2b3e55';
+      ctx.fillRect(-10, 8, 20, 8);
+      ctx.fillStyle = '#9af7a6';
+      ctx.beginPath();
+      ctx.moveTo(0,-10); ctx.lineTo(8,8); ctx.lineTo(-8,8); ctx.closePath();
+      ctx.fill();
+      // cooldown indicator
+      if(b.cooldown && b.cooldownMax){
+        ctx.fillStyle = '#8cf5a0aa';
+        const w = 24 * (1 - b.cooldown / b.cooldownMax);
+        ctx.fillRect(-12, 18, w, 4);
+        ctx.strokeStyle = '#9af7a6aa';
+        ctx.strokeRect(-12, 18, 24, 4);
+      }
+      ctx.restore();
+    }
+
+    // Inputs
+    let mouse = {x:0,y:0,down:false};
+    canvas.addEventListener('mousemove', e=>{
+      const r = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+    });
+    canvas.addEventListener('mousedown', e=>{
+      if(gameOver) return;
+      const r = canvas.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      if(money >= 50 && pointInPoly(TAIWAN, x, y)){
+        towers.push({x,y,range:160,lastFired:0,level:1});
+        money -= 50; moneyEl.textContent = money;
+      }else{
+        showToast(money<50 ? '貨幣不足！' : '請放置在台灣島上');
+      }
+    });
+
+    callBtn.addEventListener('click', ()=>{
+      if(gameOver) return;
+      if(money >= 200){
+        money -= 200; moneyEl.textContent = money;
+        for(let i=0;i<6;i++){
+          const startX = 580 + Math.random()*120;
+          const startY = 160 + Math.random()*260;
+          fighters.push({x:startX,y:startY,angle:Math.random()*Math.PI*2,range:120,life:12});
+        }
+        showToast('戰鬥機起飛！', 2000);
+      }else showToast('貨幣不足！');
+    });
+
+    upgradeBtn.addEventListener('click', ()=>{
+      if(gameOver) return;
+      if(towers.length===0){ showToast('尚無砲塔'); return; }
+      if(money < 120){ showToast('貨幣不足！'); return; }
+      money -= 120; moneyEl.textContent = money;
+      towers.forEach(t=>{ t.range += 30; t.level=(t.level||1)+1; });
+      showToast('砲塔升級完成');
+    });
+
+    buildGoldBtn.addEventListener('click', ()=>{
+      if(gameOver) return;
+      if(money < 300){ showToast('貨幣不足！'); return; }
+      let placed = false;
+      for(let tries=0; tries<200 && !placed; tries++){
+        const x = 520 + Math.random()*160;
+        const y = 150 + Math.random()*380;
+        if(pointInPoly(TAIWAN, x, y) && !towers.some(t=> dist(t,{x,y})<30) && !golds.some(g=> dist(g,{x,y})<40)){
+          golds.push({x,y,t:0});
+          placed = true;
+        }
+      }
+      if(placed){
+        money -= 300; updateHUD();
+        showToast('金塊建設完成！每秒 +5 元');
+      }else{
+        showToast('無法找到合適位置，稍後再試');
+      }
+    });
+
+    buildRocketBtn.addEventListener('click', ()=>{
+      if(gameOver) return;
+      if(money < 40){ showToast('貨幣不足！'); return; }
+      let placed = false;
+      for(let tries=0; tries<200 && !placed; tries++){
+        const x = 520 + Math.random()*160;
+        const y = 150 + Math.random()*380;
+        if(pointInPoly(TAIWAN, x, y) && !rocketBases.some(b=> dist(b,{x,y})<40)){
+          rocketBases.push({x,y,t:0, cooldown:0, cooldownMax:5});
+          placed = true;
+        }
+      }
+      if(placed){
+        money -= 30; updateHUD();
+        showToast('火箭基地建設完成！每5秒自動發射');
+      }else{
+        showToast('位置擁擠，稍後再試');
+      }
+    });
+
+    restartBtn.addEventListener('click', resetGame);
+
+    function resetGame(){
+      towers=[]; missiles=[]; interceptors=[]; fighters=[]; subs=[]; explosions=[]; golds=[];
+      airports=[]; planes=[]; rockets=[]; rocketBases=[];
+      score=0; money=100; baseHp=BASE_HP_MAX; taipeiHp=CITY_HP_MAX; kaohsiungHp=CITY_HP_MAX; gameOver=false;
+      isAirRaid=false; airRaidTimer=0; airRaidLaunched=0;
+      currentWave=0; waveActive=false; waveCountdown=0; missilesInWave=0; missilesSpawnedThisWave=0; missileSpawnAcc=0;
+      nextShipAttackIn = SHIP_ATTACK_COOLDOWN;
+      startTime=performance.now(); attackEnabled=false;
+      baseIncomeAcc = 0; goldIncomeAcc = 0; lastWaveAwarded = 0;
+      planeSpawnAcc = 0; rocketSpawnAcc = 0;
+      window.enemyRockets = [];
+      overEl.style.display='none';
+      cdPanel.style.display='flex';
+      waveRewardEl.style.display='none';
+      updateHUD();
+      updateWaveHUD();
+      updateAirportHUD();
+    }
+
+    // Spawning
+    function spawnMissile(fromX, fromY, to, targetType='island', opts={}){
+      const isCurved = opts.curve ?? (Math.random() < 0.35);
+      const control = isCurved ? { x: fromX + 80 + Math.random()*120, y: fromY + (Math.random()*200-100) } : null;
+      const trail=[{x:fromX,y:fromY}];
+      const baseSpeed = opts.baseSpeed ?? (0.012 + Math.random()*0.01);
+      missiles.push({
+        x:fromX,y:fromY, tx:to[0], ty:to[1], control, t:0, trail,
+        speed: baseSpeed*0.35,
+        vx: 1, vy: 0,
+        targetType,
+        kind: opts.kind || 'normal',
+        owner: opts.owner || 'enemy' // enemy or ally
+      });
+    }
+
+    function randomIslandTarget(){
+      return TAIWAN[Math.floor(Math.random()*TAIWAN.length)];
+    }
+
+    function chooseTarget(){
+      if(baseHp<=0){
+        const choices = [];
+        if(taipeiHp>0) choices.push({pos:[TAIPEI_POS.x,TAIPEI_POS.y], type:'tp'});
+        if(kaohsiungHp>0) choices.push({pos:[KAOHS_POS.x,KAOHS_POS.y], type:'kh'});
+        if(choices.length>0) return choices[Math.floor(Math.random()*choices.length)];
+      }
+      if(Math.random()<0.2){
+        return { pos:[TAIPEI_POS.x,TAIPEI_POS.y], type:'tp' };
+      }
+      if(Math.random()<0.2){
+        return { pos:[KAOHS_POS.x,KAOHS_POS.y], type:'kh' };
+      }
+      const t = randomIslandTarget();
+      return { pos:t, type:'island' };
+    }
+
+    // Airport logic: create every wave end randomly (left bank rocket base too)
+    function maybeSpawnAirport(){
+      if(currentWave>0 && !maybeSpawnAirport._doneForWave){
+	  
+	  
+	   const bonusHp = Math.floor(currentWave / 5); 
+
+        if(Math.random()<0.5){
+          let tries = 200, placed=false;
+          while(tries-- > 0 && !placed){
+            const x = RED_ZONE.x1 + Math.random()*(RED_ZONE.x2-RED_ZONE.x1-40) + 20;
+            const y = RED_ZONE.y1 + Math.random()*(RED_ZONE.y2-RED_ZONE.y1-40) + 20;
+            if(!airports.some(a=> Math.hypot(a.x-x,a.y-y)<60)){
+			
+			  const initialHp = 2 + bonusHp;
+
+              airports.push({x,y,hp: initialHp,hpMax: initialHp, t:0, shootAcc:0});
+              placed=true;
+            }
+          }
+          if(placed){ showToast('左岸新建機場！', 2000); }
+        }
+		
+		if(Math.random()<0.2){
+          let tries = 200, placed=false;
+          while(tries-- > 0 && !placed){
+            const x = RED_ZONE.x1 + Math.random()*(RED_ZONE.x2-RED_ZONE.x1-40) + 20;
+            const y = RED_ZONE.y1 + Math.random()*(RED_ZONE.y2-RED_ZONE.y1-40) + 20;
+            if(!airports.some(a=> Math.hypot(a.x-x,a.y-y)<60)){
+			
+			  const initialHp = 2 + bonusHp;
+
+              airports.push({x,y,hp: initialHp,hpMax: initialHp, t:0, shootAcc:0});
+              placed=true;
+            }
+          }
+          if(placed){ showToast('左岸新建機場！', 2000); }
+        }
+		
+        if(!window.enemyRockets) window.enemyRockets=[];
+        if(Math.random()<0.4){
+          let tries=200, placed=false;
+          while(tries-- > 0 && !placed){
+            const x = RED_ZONE.x1 + 20 + Math.random()*(RED_ZONE.x2-RED_ZONE.x1-40);
+            const y = RED_ZONE.y1 + 20 + Math.random()*(RED_ZONE.y2-RED_ZONE.y1-40);
+            if(!window.enemyRockets.some(r=> Math.hypot(r.x-x,r.y-y)<60)){
+			  window.enemyRockets.push({x,y,acc:0, hp: 3, hpMax: 3}); 
+              placed=true;
+            }
+          }
+          if(placed){ showToast('左岸增設火箭基地！', 2000); }
+        }
+        maybeSpawnAirport._doneForWave = true;
+        updateAirportHUD();
+      }
+    }
+
+    // Planes with more natural flight
+    function updatePlanes(dt){
+      planes.forEach(p=>{
+        p.orbitA += p.turn * dt;
+        const target = {
+          x: TAIWAN_CENTER.x + Math.cos(p.orbitA) * p.r + Math.cos(p.noiseT*1.7)*6,
+          y: TAIWAN_CENTER.y + Math.sin(p.orbitA) * p.r + Math.sin(p.noiseT*1.3)*6
+        };
+        p.noiseT += dt;
+        const desired = Math.atan2(target.y - p.y, target.x - p.x);
+        let delta = ((desired - p.ang + Math.PI*3) % (Math.PI*2)) - Math.PI;
+        p.ang += delta * 0.15;
+        const sp = p.speed;
+        p.vx = Math.cos(p.ang) * sp;
+        p.vy = Math.sin(p.ang) * sp;
+        p.x += p.vx;
+        p.y += p.vy;
+
+        p.fireAcc += dt;
+        if(p.fireAcc >= 2){
+          p.fireAcc -= 2;
+          const tgt = chooseTarget();
+          spawnMissile(p.x, p.y, tgt.pos, tgt.type, { baseSpeed: 0.006, curve:false, kind:'slow', owner:'enemy' });
+        }
+      });
+      planes = planes.filter(p=> airports.some(a=> a.id===p.airportId));
+    }
+
+    function updateAirports(dt){
+      airports.forEach(ap=>{
+        ap.t += dt;
+        if(ap.t >= 5){
+          ap.t -= 5;
+          const id = ap.id ??= Math.random().toString(36).slice(2);
+		  
+		  
+		  let planesToSpawn = (currentWave > 8) ? 2 : 1;
+		  
+		  if( (currentWave/3) == 0 ){
+		     planesToSpawn = planesToSpawn +2; 
+		  }
+		  
+		  for (let i = 0; i < planesToSpawn; i++) {
+			planes.push({
+			  x: ap.x, y: ap.y,
+			  vx:0, vy:0,
+			  ang: Math.random()*Math.PI*2,
+			  r: 180+Math.random()*50,
+			  orbitA: Math.random()*Math.PI*2,
+			  turn: 0.6 + Math.random()*0.4,
+			  noiseT: Math.random()*10,
+			  speed: 1.4 + Math.random()*0.4,
+			  fireAcc: Math.random() * 2, // 錯開首次開火時間
+			  airportId: id,
+			  hp: PLANE_HP_MAX
+			});
+		  }
+		  
+        }
+      });
+      updateAirportHUD();
+    }
+
+    function applyDamageToAirport(ap, dmg=1){
+      ap.hp -= dmg;
+      if(ap.hp<=0){
+        const id = ap.id;
+        airports = airports.filter(a=> a!==ap);
+        planes = planes.filter(p=> p.airportId !== id);
+        explosions.push({x:ap.x,y:ap.y,r:2,life:1});
+        score += 50; money += 10; createFloatingText(ap.x, ap.y-10, '+10');
+        updateAirportHUD();
+      }
+    }
+
+    function updateAirportHUD(){
+      if(airports.length>0){
+        airportHud.style.display = 'block';
+        airportCountEl.textContent = airports.length;
+        const ap = airports[0];
+        airportTargetHpEl.textContent = `${ap?ap.hp:0}/${ap?ap.hpMax:0}`;
+      }else{
+        airportHud.style.display = 'none';
+      }
+    }
+
+    // Our rocket bases fire toward airports every 5s — FIXED: ensure they actually launch and track targets
+    function updateRockets(dt){
+      // accumulate per-base cooldown and launch
+      rocketBases.forEach(b=>{
+        b.cooldownMax = 5;
+        b.cooldown = (b.cooldown ?? 0) - dt;
+        if(b.cooldown <= 0){
+		  if(airports.length > 0 ||  window.enemyRockets.length > 0){
+			
+			// --- 修改從這裡開始 ---
+			// 建立一個包含所有可能目標的陣列
+			const allTargets = [...airports, ...window.enemyRockets];
+
+			// 從所有目標中隨機挑選一個
+			const target = allTargets[Math.floor(Math.random() * allTargets.length)];
+			// --- 修改到這裡結束 ---
+			
+            rockets.push({
+              x:b.x, y:b.y,
+              tx:target.x, ty:target.y,
+              speed: 240,
+              alive:true
+            });
+			
+            b.cooldown = b.cooldownMax;
+          }else{
+            // no target now, delay a bit and retry
+            b.cooldown = 1.0;
+          }
+        }
+      });
+
+      // homing a bit toward current closest airport (if target gone)
+      rockets.forEach(r=>{
+	  
+		  // 1. 建立一個包含所有可能目標的清單
+		  const allTargets = [...airports, ...window.enemyRockets];
+
+		  // 2. 從清單中找到離火箭最近的目標
+		  let tgt = allTargets.reduce((best, currentTarget)=>{
+			const d = Math.hypot(currentTarget.x - r.x, currentTarget.y - r.y);
+			return (!best || d < best.d) ? { target: currentTarget, d } : best;
+		  }, null)?.target;
+		  
+		  // 3. 更新火箭的目標座標
+		  if(!tgt){
+			// 如果沒有任何目標，飛向左邊邊界後消失
+			r.tx = 0; r.ty = r.y;
+		  } else {
+			// 鎖定最近的目標
+			r.tx = tgt.x; r.ty = tgt.y;
+		  }
+
+		  const dx = r.tx - r.x, dy = r.ty - r.y;
+		  const d = Math.hypot(dx,dy) || 1;
+		  const step = Math.min(d, r.speed*dt);
+		  r.x += dx/d * step;
+		  r.y += dy/d * step;
+
+
+
+		// impact
+		if(d < 8){ // 如果火箭已到達目標位置
+		  r.alive = false; // 無論如何，火箭都會消失
+		  explosions.push({x:r.x,y:r.y,r:2,life:0.8});
+
+		  // 檢查是否擊中機場
+		  const hitAirport = airports.find(a => Math.hypot(a.x - r.x, a.y - r.y) < 18);
+		  if (hitAirport) {
+			applyDamageToAirport(hitAirport, 1);
+		  } else {
+			// 如果沒擊中機場，檢查是否擊中敵方火箭基地
+			const hitRocketBase = window.enemyRockets.find(rb => Math.hypot(rb.x - r.x, rb.y - r.y) < 18);
+			if (hitRocketBase) {
+			  hitRocketBase.hp -= 1; // 對敵方火箭基地造成傷害
+			  if (hitRocketBase.hp <= 0) {
+				// 如果HP歸零，將其從陣列中移除
+				window.enemyRockets = window.enemyRockets.filter(rb => rb !== hitRocketBase);
+				// 給予摧毀獎勵
+				score += 40; 
+				money += 5; 
+				createFloatingText(hitRocketBase.x, hitRocketBase.y - 10, '+$5');
+			  }
+			}
+		  }
+		}
+		
+		
+      });
+
+      // rocket can be shot by enemy missiles
+      rockets.forEach(r=>{
+        missiles.forEach(m=>{
+          if(m.owner==='enemy'){
+            if(Math.hypot(m.x-r.x, m.y-r.y) < 10){
+              r.alive = false;
+              explosions.push({x:r.x,y:r.y,r:2,life:0.6});
+            }
+          }
+        });
+      });
+      rockets = rockets.filter(r=> r.alive !== false && r.x>-20 && r.x<canvas.width+20 && r.y>-20 && r.y<canvas.height+20);
+    }
+
+    // Enemy rocket bases (left bank) throw missiles
+    window.enemyRockets = [];
+    function updateEnemyRockets(dt){
+      window.enemyRockets.forEach(rb=>{
+        rb.acc += dt;
+        if(rb.acc >= 4){
+          rb.acc -= 4;
+          const t = chooseTarget();
+          spawnMissile(rb.x, rb.y, t.pos, t.type, {curve: Math.random()<0.2});
+        }
+      });
+      // draw bases
+      window.enemyRockets.forEach(rb=>{
+        ctx.save();
+        ctx.translate(rb.x, rb.y);
+        ctx.fillStyle = '#5a1f1f';
+        ctx.fillRect(-9, 7, 18, 8);
+        ctx.fillStyle = '#ff9b9b';
+        ctx.beginPath();
+        ctx.moveTo(0,-9); ctx.lineTo(7,7); ctx.lineTo(-7,7); ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    // Wave controller
+    function updateWaveSystem(dt){
+      if(!attackEnabled) return;
+
+      if(!waveActive && waveCountdown<=0){
+        currentWave += 1;
+        const baseCount = 6 + Math.floor(currentWave*1.2);
+        missilesInWave = baseCount;
+        missilesSpawnedThisWave = 0;
+        missileSpawnAcc = 0;
+        waveCountdown = 4;
+        waveActive = false;
+        updateWaveHUD();
+        maybeSpawnAirport._doneForWave = false;
+      }
+
+      if(waveCountdown > 0){
+        waveCountdown = Math.max(0, waveCountdown - dt);
+        updateWaveHUD();
+        if(waveCountdown === 0){
+          waveActive = true;
+          showToast(`第 ${currentWave} 波開始！`, 1200);
+          updateWaveHUD();
+        }
+      }
+
+      if(waveActive){
+        const waveDuration = Math.max(3, 6 - currentWave*0.2);
+        const rate = missilesInWave / waveDuration;
+        missileSpawnAcc += dt * rate;
+
+        while(missileSpawnAcc >= 1 && missilesSpawnedThisWave < missilesInWave){
+          missileSpawnAcc -= 1;
+          const sx = Math.random()*240;
+          const sy = Math.random()*canvas.height;
+          const target = chooseTarget();
+          spawnMissile(sx, sy, target.pos, target.type);
+          missilesSpawnedThisWave++;
+          updateWaveHUD();
+        }
+
+        if(missilesSpawnedThisWave >= missilesInWave){
+          waveActive = false;
+          if(currentWave > lastWaveAwarded){
+            const reward = 60 + currentWave * 5;
+            money += reward;
+            lastWaveAwarded = currentWave;
+            updateHUD();
+            showWaveReward(`波次獎勵：+$${reward}（第 ${currentWave} 波）`, 2000);
+            maybeSpawnAirport();
+          }
+        }
+      }
+    }
+
+    // Subs (ship attacks)
+    let shipAttackCountdown = 0;
+    function updateShipAttacks(dt, elapsed){
+      if(!attackEnabled) return;
+
+	  const bonusShips = Math.floor(currentWave / 6);
+
+
+      if(shipAttackCountdown > 0){
+        shipAttackCountdown = Math.max(0, shipAttackCountdown - dt);
+        updateWaveHUD();
+        if(shipAttackCountdown === 0){
+          const n = (Math.random()*2|0)+1 + bonusShips;
+          for(let i=0;i<n;i++){
+            subs.push({x: canvas.width-40, y: 100+Math.random()*(canvas.height-200), life: 5, hasFired:false});
+          }
+          showToast('敵方船艦出現！', 2000);
+          nextShipAttackIn = SHIP_ATTACK_COOLDOWN + Math.random()*4;
+          updateWaveHUD();
+        }
+      }else{
+        nextShipAttackIn -= dt;
+        if(nextShipAttackIn <= 4 && nextShipAttackIn > 0){
+          shipAttackCountdown = Math.max(shipAttackCountdown, nextShipAttackIn);
+        }
+        if(nextShipAttackIn <= 0 && shipAttackCountdown <= 0){
+          const n = (Math.random()*2|0)+1 + bonusShips;
+          for(let i=0;i<n;i++){
+            subs.push({x: canvas.width-40, y: 100+Math.random()*(canvas.height-200), life: 5, hasFired:false});
+          }
+          showToast('敵方船艦出現！', 2000);
+          nextShipAttackIn = SHIP_ATTACK_COOLDOWN + Math.random()*4;
+        }
+        updateWaveHUD();
+      }
+    }
+
+    // City auto fire
+    function cityAutoFire(pos, alive){
+      if(!alive) return;
+      cityAutoFire._t = (cityAutoFire._t||0) + dt;
+      if(cityAutoFire._t > 0.7){
+        let target = missiles.find(ms=> dist({x:ms.x,y:ms.y}, pos) < 160 && ms.owner==='enemy');
+        if(!target){
+          const p = planes.find(pl=> dist({x:pl.x,y:pl.y}, pos) < 140);
+          if(p){
+            interceptors.push({x:pos.x,y:pos.y,tx:p.x,ty:p.y,type:'plane',damage:1});
+            cityAutoFire._t = 0;
+            return;
+          }
+        }
+        if(target){
+          interceptors.push({x:pos.x,y:pos.y,tx:target.x,ty:target.y,type:'missile',damage:1});
+          cityAutoFire._t = 0;
+        }
+      }
+    }
+
+    function applyDamageByTarget(missile){
+      if(missile.owner==='ally'){
+        return;
+      }
+      if(missile.targetType === 'tp' && taipeiHp>0){
+        taipeiHp -= 1;
+      }else if(missile.targetType === 'kh' && kaohsiungHp>0){
+        kaohsiungHp -= 1;
+      }else{
+        baseHp -= 1;
+        towers = towers.filter(t=> dist({x:t.x,y:t.y},{x:missile.x,y:missile.y}) > 52);
+      }
+      baseHp = Math.max(0, baseHp);
+      taipeiHp = Math.max(0, taipeiHp);
+      kaohsiungHp = Math.max(0, kaohsiungHp);
+    }
+
+    function totalHp(){
+      return baseHp + taipeiHp + kaohsiungHp;
+    }
+
+    function drawSeaBackground(){
+      const t = performance.now()*0.0003;
+      const step = 40;
+      ctx.save();
+      ctx.globalAlpha = .12;
+      ctx.strokeStyle = '#bfe2ff';
+      ctx.lineWidth = 1;
+      for(let x=0; x<canvas.width; x+=step){
+        ctx.beginPath();
+        ctx.moveTo(x + (Math.sin(t + x*0.01)*4), 0);
+        ctx.lineTo(x + (Math.sin(t + x*0.01)*4), canvas.height);
+        ctx.stroke();
+      }
+      for(let y=0; y<canvas.height; y+=step){
+        ctx.beginPath();
+        ctx.moveTo(0, y + (Math.cos(t + y*0.01)*4));
+        ctx.lineTo(canvas.width, y + (Math.cos(t + y*0.01)*4));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if(!drawSeaBackground.stars){
+        const stars=[];
+        for(let i=0;i<120;i++){
+          stars.push({x: Math.random()*canvas.width, y: Math.random()*canvas.height, r: Math.random()*1.4+0.3, s: Math.random()*1.5+0.5});
+        }
+        drawSeaBackground.stars = stars;
+      }
+      drawSeaBackground.stars.forEach(s=>{
+        const a = .15 + Math.sin(performance.now()*0.001*s.s)*.1;
+        ctx.fillStyle = `rgba(200,240,255,${a})`;
+        ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
+      });
+    }
+
+    function updateHUD(){
+      scoreEl.textContent = score;
+      moneyEl.textContent = Math.floor(money);
+      const totalMax = BASE_HP_MAX + CITY_HP_MAX*2;
+      const total = totalHp();
+      hpFill.style.width = (total/totalMax*100)+'%';
+      tpFill.style.width = (taipeiHp/CITY_HP_MAX*100)+'%';
+      khFill.style.width = (kaohsiungHp/CITY_HP_MAX*100)+'%';
+    }
+
+    function updateWaveHUD(){
+      if(!attackEnabled){
+        waveInfoEl.textContent = '準備中';
+        missileAtkInfoEl.textContent = '-';
+        shipAtkInfoEl.textContent = '-';
+        return;
+      }
+      if(waveCountdown > 0){
+        waveInfoEl.textContent = `第 ${currentWave+0} 波將於 ${Math.ceil(waveCountdown)} 秒後開始`;
+      }else if(waveActive){
+        const remain = Math.max(0, missilesInWave - missilesSpawnedThisWave);
+        waveInfoEl.textContent = `第 ${currentWave} 波 進行中（剩餘發射：${remain}）`;
+      }else{
+        waveInfoEl.textContent = `等待下一波…（目前第 ${currentWave} 波）`;
+      }
+
+      if(waveCountdown > 0){
+        missileAtkInfoEl.textContent = `${Math.ceil(waveCountdown)} 秒後到來`;
+      }else if(waveActive){
+        const remain = Math.max(0, missilesInWave - missilesSpawnedThisWave);
+        missileAtkInfoEl.textContent = `進行中（剩餘：${remain}）`;
+      }else{
+        missileAtkInfoEl.textContent = `整理中`;
+      }
+
+      if(shipAttackCountdown > 0){
+        shipAtkInfoEl.textContent = `${Math.ceil(shipAttackCountdown)} 秒後出現`;
+      }else{
+        shipAtkInfoEl.textContent = `下次約 ${Math.max(0, Math.ceil(nextShipAttackIn))} 秒後`;
+      }
+    }
+
+    // Air raid
+    function airRaid(elapsed){
+      if(!attackEnabled) return;
+      if(Math.floor(elapsed)%30===0 && elapsed>0 && !airRaid._lock){
+        airRaid._lock = true;
+        isAirRaid = true; airRaidTimer = 5; airRaidLaunched = 0;
+        airRaidEl.style.display = 'block';
+        setTimeout(()=> airRaid._lock=false, 1200);
+      }
+      if(isAirRaid){
+        airRaidTimer -= dt;
+        if(airRaidTimer<=0){ isAirRaid=false; airRaidEl.style.display='none'; }
+        const maxM = Math.floor(towers.length/2)+1;
+        if(airRaidLaunched < maxM){
+          const sx = Math.random()*240;
+          const sy = Math.random()*canvas.height;
+          const target = chooseTarget();
+          spawnMissile(sx, sy, target.pos, target.type);
+          airRaidLaunched++;
+        }
+      }
+    }
+
+    // Loop
+    let last = performance.now();
+    let dt = 0;
+    function update(){
+      const now = performance.now();
+      dt = Math.min(0.05, (now - last)/1000);
+      last = now;
+      if(perf){ perf('fps').frameStart(); }
+
+      // Start countdown
+      const elapsed = (now - startTime)/1000;
+      const remain = Math.max(0, START_DELAY - elapsed);
+      if(!attackEnabled){
+        cdTitle.textContent = `戰備倒數 ${Math.ceil(remain)} 秒`;
+        if(remain<=0){
+          attackEnabled = true;
+          cdPanel.style.display='none';
+          showToast('戰鬥開始！', 1500);
+          currentWave = 0;
+          waveActive = false;
+          waveCountdown = 0;
+          nextShipAttackIn = SHIP_ATTACK_COOLDOWN;
+          updateWaveHUD();
+        }
+      }
+
+      if(!gameOver){
+        // economy
+        baseIncomeAcc += dt;
+        if(baseIncomeAcc >= 1){
+          const ticks = Math.floor(baseIncomeAcc / 1);
+          money += 0.2 * ticks;
+          baseIncomeAcc -= ticks * 1;
+        }
+        goldIncomeAcc += dt;
+        if(goldIncomeAcc >= 1 && golds.length>0){
+          const ticks = Math.floor(goldIncomeAcc / 1);
+          const income = 5 * golds.length * ticks;
+          money += income;
+          golds.forEach(g=> createFloatingText(g.x, g.y - 30, '+5'));
+          goldIncomeAcc -= ticks * 1;
+        }
+
+        score += 1;
+        scoreEl.textContent = score;
+        moneyEl.textContent = Math.floor(money);
+        timeEl.textContent = Math.floor(elapsed);
+
+        // Waves and ship countdowns
+        updateWaveSystem(dt);
+        updateShipAttacks(dt, elapsed);
+
+        // Air raid
+        airRaid(elapsed);
+
+        // Update subs
+        subs.forEach(s=>{
+          s.life -= dt;
+          if(!s.hasFired && s.life <= 2){
+            const n = (Math.random()*4|0)+2;
+            for(let i=0;i<n;i++){
+              const t = chooseTarget();
+              spawnMissile(s.x, s.y, t.pos, t.type);
+            }
+            s.hasFired = true;
+          }
+        });
+        subs = subs.filter(s=> s.life>0);
+
+        // Update missiles
+        missiles.forEach(m=>{
+          if(m.control){
+            m.t += m.speed;
+            if(m.t>1) m.t=1;
+            const p = bezier(m.t,{x:m.trail[0].x,y:m.trail[0].y}, m.control, {x:m.tx, y:m.ty});
+            const vx = p.x - m.x, vy = p.y - m.y;
+            m.vx = vx; m.vy = vy;
+            m.x = p.x; m.y = p.y;
+          }else{
+            m.x += (m.tx - m.x)* (m.speed*1.8);
+            m.y += (m.ty - m.y)* (m.speed*1.8);
+            m.vx = (m.tx - m.x); m.vy = (m.ty - m.y);
+          }
+          m.trail.push({x:m.x,y:m.y});
+          if(m.trail.length>16) m.trail.shift();
+        });
+
+        // Update interceptors
+        interceptors.forEach(i=>{
+          i.x += (i.tx - i.x)*0.18;
+          i.y += (i.ty - i.y)*0.18;
+        });
+
+        // Update fighters
+        fighters.forEach(f=>{
+          f.life -= dt;
+          f.x += Math.cos(f.angle)*2.2;
+          f.y += Math.sin(f.angle)*2.2;
+          f.angle += (Math.random()-.5)*0.12;
+          let target = missiles.find(ms=> dist({x:ms.x,y:ms.y}, {x:f.x,y:f.y}) < f.range && ms.owner==='enemy');
+          if(!target){
+            const p = planes.find(pl=> dist(pl, f) < f.range);
+            if(p){ interceptors.push({x:f.x,y:f.y,tx:p.x,ty:p.y,type:'plane',damage:1}); }
+          }else{
+            interceptors.push({x:f.x,y:f.y,tx:target.x,ty:target.y,type:'missile',damage:1});
+          }
+        });
+        fighters = fighters.filter(f=> f.life>0 && f.x>-50 && f.x<canvas.width+50 && f.y>-50 && f.y<canvas.height+50);
+
+        // Cities auto-defense if alive
+        cityAutoFire(TAIPEI_POS, taipeiHp>0);
+        cityAutoFire(KAOHS_POS, kaohsiungHp>0);
+
+        // Towers auto fire
+        towers.forEach(t=>{
+          t.lastFired += dt;
+          if(t.lastFired > 0.35){
+            let p = planes.find(pl=> dist(pl, t) < t.range);
+            if(p){
+              interceptors.push({x:t.x,y:t.y,tx:p.x,ty:p.y,type:'plane',damage:1});
+              t.lastFired = 0;
+            }else{
+              const target = missiles.find(ms=> dist({x:ms.x,y:ms.y},{x:t.x,y:t.y}) < t.range && ms.owner==='enemy');
+              if(target){
+                interceptors.push({x:t.x,y:t.y,tx:target.x,ty:target.y,type:'missile',damage:1});
+                t.lastFired = 0;
+              }
+            }
+          }
+        });
+
+        // Airports and planes
+        updateAirports(dt);
+        updatePlanes(dt);
+
+        // Our Rockets (fixed)
+        updateRockets(dt);
+
+        // Collisions: interceptor vs missile and interceptor vs plane
+        const missileHit = new Set();
+        const planeHitCount = new Map();
+        interceptors.forEach(i=>{
+          missiles.forEach((m, mi)=>{
+            if(m.owner==='enemy' && Math.hypot(i.x-m.x, i.y-m.y) < 14){
+              missileHit.add(mi);
+              explosions.push({x:m.x,y:m.y,r:2,life:0.8});
+              score += 20; money += 1; createFloatingText(m.x, m.y - 10, '+1');
+            }
+          });
+          planes.forEach((p, pi)=>{
+            if(Math.hypot(i.x-p.x, i.y-p.y) < 14){
+              planeHitCount.set(pi, (planeHitCount.get(pi)||0) + (i.damage||1));
+            }
+          });
+        });
+        missiles = missiles.filter((_, idx)=> !missileHit.has(idx));
+        interceptors = interceptors.filter(i=> Math.hypot(i.tx-i.x, i.ty-i.y) > 4);
+
+        // Apply plane damage
+        const newPlanes = [];
+        planes.forEach((p, idx)=>{
+          const dmg = planeHitCount.get(idx)||0;
+          if(dmg>0){
+            p.hp -= dmg;
+            explosions.push({x:p.x,y:p.y,r:1.5,life:0.4});
+          }
+          if(p.hp>0) newPlanes.push(p);
+          else{
+            score += 30; money += 3; createFloatingText(p.x, p.y-10, '+3');
+          }
+        });
+        planes = newPlanes;
+
+        // Missile impact handling
+        const remaining = [];
+        missiles.forEach(m=>{
+          const reached = Math.abs(m.x-m.tx)<1.2 && Math.abs(m.y-m.ty)<1.2;
+          if(reached){
+            explosions.push({x:m.x,y:m.y,r:2,life:0.9});
+            applyDamageByTarget(m);
+          }else{
+            remaining.push(m);
+          }
+        });
+        missiles = remaining;
+
+        // Explosions
+        explosions.forEach(e=>{ e.r += 120*dt; e.life -= dt; });
+        explosions = explosions.filter(e=> e.life>0);
+
+        // HP / GameOver
+        updateHUD();
+
+        if(totalHp()<=0 && !gameOver){
+          gameOver=true;
+          overEl.style.display='flex';
+          finalStatsEl.textContent = `生存時間：${Math.floor(elapsed)} 秒 | 分數：${score} | 餘額：$${Math.floor(money)}`;
+        }
+      }
+
+      // RENDER
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      drawSeaBackground();
+      drawChina();
+      drawTaiwan();
+
+      if(pointInPoly(TAIWAN, mouse.x, mouse.y)){
+        ctx.globalAlpha = .1;
+        ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 160, 0, Math.PI*2);
+        ctx.fillStyle = '#8ff7ff'; ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      subs.forEach(drawSub);
+      golds.forEach(g=> drawGold(g));
+      rocketBases.forEach(drawRocketBase);
+      updateEnemyRockets(dt);
+      airports.forEach(drawAirport);
+      planes.forEach(drawPlane);
+      towers.forEach(drawTower);
+	  fighters.forEach(drawFighter); // <--- 請在這裡加上這一行
+      missiles.forEach(drawMissile);
+      interceptors.forEach(drawInterceptor);
+      rockets.forEach(r=>{
+        ctx.save();
+        const ang = Math.atan2(r.ty - r.y, r.tx - r.x);
+        ctx.translate(r.x, r.y); ctx.rotate(ang);
+        ctx.fillStyle = '#9af7a6';
+        ctx.strokeStyle = '#6ae189';
+        ctx.beginPath();
+        ctx.moveTo(8,0); ctx.lineTo(-6,-3); ctx.lineTo(-6,3); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // trail
+        ctx.globalAlpha = .25;
+        ctx.fillStyle = '#b8ffd1';
+        ctx.beginPath(); ctx.ellipse(-8,0,6,2,0,0,Math.PI*2); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      });
+      explosions.forEach(drawExplosion);
+
+      if(perf){ perf('fps').frameEnd(); }
+
+      requestAnimationFrame(update);
+    }
+
+    // Start
+    resetGame();
+    requestAnimationFrame(update);
+  </script>
+</body>
+</html>
